@@ -1,0 +1,29 @@
+schema: 1
+name: anvil-lang
+description: Lint anvil study-language files offline (units, dimensions, unresolved symbols); the language library shared by the anvil engine and anvil-motion.
+homepage: https://github.com/BogdanStamenovic/anvil-lang
+tags: [cli, anvil, units, python]
+install:
+  platforms: [linux, darwin]
+  # uv when present (the house default, shares its wheel cache), plain venv + pip otherwise.
+  # The materials database lives in $ANVIL_DATA and is shared with the anvil engine: never touched here.
+  setup:
+    linux:
+      - if command -v uv >/dev/null; then uv venv -q --allow-existing .venv && uv pip install -q -p .venv/bin/python -e .; else python3 -m venv .venv && .venv/bin/python -m pip install -q -e .; fi
+      - .venv/bin/anvil-lang --version
+    darwin:
+      - if command -v uv >/dev/null; then uv venv -q --allow-existing .venv && uv pip install -q -p .venv/bin/python -e .; else python3 -m venv .venv && .venv/bin/python -m pip install -q -e .; fi
+      - .venv/bin/anvil-lang --version
+  update:
+    linux:
+      - if command -v uv >/dev/null; then uv pip install -q -p .venv/bin/python -e .; else .venv/bin/python -m pip install -q -e .; fi
+      - .venv/bin/anvil-lang --version
+    darwin:
+      - if command -v uv >/dev/null; then uv pip install -q -p .venv/bin/python -e .; else .venv/bin/python -m pip install -q -e .; fi
+      - .venv/bin/anvil-lang --version
+  remove:
+    linux: [rm -rf .venv]
+    darwin: [rm -rf .venv]
+command:
+  linux: .venv/bin/anvil-lang
+  darwin: .venv/bin/anvil-lang

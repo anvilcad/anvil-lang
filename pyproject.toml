@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "anvil-lang"
+version = "0.1.0"
+description = "Parse, unit-check and resolve anvil study-language expressions, shared by the anvil engine and anvil-motion."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Bogdan Stamenovic" }]
+keywords = ["anvil", "units", "sympy", "simulation", "cli"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+]
+# numpy/sympy/pint: the expression and unit core; cantera + ruamel.yaml: chem and mechanisms
+# (ruamel.yaml must be imported before cantera on CPython 3.14, see chem.py)
+dependencies = [
+  "cantera>=3.2.0",
+  "numpy>=2.0",
+  "pint>=0.26.2",
+  "ruamel.yaml>=0.18",
+  "sympy>=1.14.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0,<10",
+  "pytest-cov>=5.0,<7",
+  "ruff>=0.6,<1",
+  "mypy>=1.11,<3",
+]
+
+[project.scripts]
+anvil-lang = "anvil_lang.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/anvil_lang"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+# Step 1 of the split moves these five modules from the engine unchanged, so the engine's suite stays a
+# byte-for-byte oracle. Do not let a formatter "fix" them: chem.py's import order (ruamel.yaml before
+# cantera) is load-bearing on CPython 3.14. Lint them when step 2 edits them anyway.
+extend-exclude = [
+  "src/anvil_lang/chem.py",
+  "src/anvil_lang/expr.py",
+  "src/anvil_lang/materials.py",
+  "src/anvil_lang/mechanisms.py",
+  "src/anvil_lang/units.py",
+]
+
+[tool.mypy]
+python_version = "3.10"
+warn_unused_ignores = true
+warn_redundant_casts = true
