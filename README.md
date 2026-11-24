@@ -47,7 +47,7 @@ uv pip install -p .venv/bin/python -e ".[dev]"
 ```
 
 As a library dependency, consumers pin a git revision in their `pyproject.toml`
-(`anvil-lang @ git+https://github.com/BogdanStamenovic/anvil-lang@<rev>`), and
+(`anvil-lang @ git+ssh://git@github.com/BogdanStamenovic/anvil-lang.git@<rev>`: SSH, never HTTPS with a token, by Bogdan's rule of 2026-11-24), and
 the engine and anvil-motion pin the same one.
 
 ## Usage
