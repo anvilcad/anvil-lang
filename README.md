@@ -31,6 +31,30 @@ provider hook for domain symbols such as `angle(hinge1)` or `area(part.face)`)
 and the compiled equation system (`system`, with `evaluate`/`rhs` as fused numpy
 callables for anvil-motion's 1 ms loop).
 
+## Compiled systems (`anvil_lang.system`)
+
+`compile(study, provider, overrides, extras)` turns a study's scalar equations into one function
+`fn(t, y, u) -> list` (algebraic values, then dy/dt, then the consumer's extra expressions). Lists go in and
+come out. Units and dimensions are checked once, at compile. A `Provider` subclass supplies a domain's
+per-step symbols (anvil-motion: joint angles, pin pulses, reactor pressures) through a text rewrite hook.
+The consumer owns the clock and the integrator.
+
+Measured per-call cost, archserver (Ryzen 5 5600, CPython 3.14.10), 2026-11-24, 50,000 calls each:
+
+| Case | Per call |
+|---|---|
+| Servo: `tau = clamp(Kp*(theta_t - angle(arm)) - Kd*omega(arm), -tau_stall, tau_stall)`, 2 inputs | 0.17 us |
+| A chain of 20 dependent algebraic equations, 1 input | 0.36 us |
+| Same servo study through anvil-motion's interim compiler, numpy arrays in instead of lists | 0.97 us |
+
+The motion loop's budget is 50 us per call.
+
+**Cantera is not evaluated inside `fn`.** Chemistry functions in a compiled study are refused
+(NotSupported, step 2b). Per-step gas state is a stateful reactor that the consumer advances itself
+(anvil-motion's reactor block). For scale, the same machine and day, advancing a Cantera
+`IdealGasReactor` (gri30) by one 1 ms step costs 2 us for inert N2 and 48 us on average for an igniting
+CH4/air mixture over 1000 steps. Ignition steps cost more than that average.
+
 ## Install
 
 With [ownbox](https://github.com/BogdanStamenovic/ownbox):
@@ -74,6 +98,11 @@ anvil-lang check --json my-study.json | jq '.[] | select(.level == "error")'
 ```
 
 ## Limitations
+
+- **Compiled systems, v1:** scalar quantities only. Algebraic equations must be explicit (`q = ...`);
+  an implicit one is refused, not solved differently from the engine. Parameters and constants are
+  baked in, so an override recompiles (a few ms). Chemistry, geometry and field functions are not
+  compiled yet (step 2b).
 
 - **Offline means partial.** The lint cannot see the project: material values,
   geometry functions (`area`, `volume`, `inside`), field reductions and
