@@ -45,6 +45,9 @@ MATH = {
     "sqrt": sp.sqrt, "tanh": sp.tanh, "sinh": sp.sinh, "cosh": sp.cosh, "atan": sp.atan,
     "asin": sp.asin, "acos": sp.acos, "abs": sp.Abs, "Abs": sp.Abs, "pi": sp.pi,
     "min": sp.Min, "max": sp.Max, "erf": sp.erf, "erfc": sp.erfc,
+    "sign": sp.sign,
+    # clamp(x, lo, hi) = min(max(x, lo), hi): the min/max dimension rule makes lo and hi carry x's unit
+    "clamp": lambda x, lo, hi: sp.Min(sp.Max(x, lo), hi),
 }
 COORDS = {"x": sp.Symbol("x"), "y": sp.Symbol("y"), "z": sp.Symbol("z"), "t": sp.Symbol("t")}
 NORMAL = sp.Symbol("n")  # outward unit normal, boundary expressions only
@@ -402,6 +405,17 @@ def check(e: sp.Expr, symtab: dict[str, Sym], where: str, region_dims: dict[str,
             return DS(b.d ** float(e.exp), ())
         if isinstance(e, sp.Function):
             name = type(e).__name__
+            if name == "Abs":
+                # |x| keeps x's dimension (a stall check is max(abs(tau)) < tau_stall); scalars only
+                r = rec(e.args[0])
+                if r.shape:
+                    raise StudyError(f"abs() of a {_shape_name(r.shape)}; use a norm: {e}", where=where)
+                return r
+            if name == "sign":
+                r = rec(e.args[0])
+                if r.shape:
+                    raise StudyError(f"sign() of a {_shape_name(r.shape)}: {e}", where=where)
+                return DS(DIMENSIONLESS, ())
             if name == "dt":
                 r = rec(e.args[0])
                 return DS(r.d / TIME, r.shape)

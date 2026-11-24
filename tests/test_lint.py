@@ -83,3 +83,20 @@ def test_every_engine_example_lints_clean_with_its_project() -> None:
         assert bad == [], (f.name, bad)
         n += 1
     assert n >= 8
+
+
+def test_abs_sign_clamp_dimensions() -> None:
+    """abs keeps its argument's dimension, sign is dimensionless, clamp needs bounds in x's unit (the servo
+    stall law of CR-motion-1: tau = clamp(Kp*err, -tau_s, tau_s))."""
+    from anvil_lang.expr import StudyError, Sym, check, parse
+    from anvil_lang.units import dim
+
+    nm = "kg*m**2/s**2"
+    st = {"tau": Sym("tau", "scalar", nm), "ts": Sym("ts", "scalar", nm), "L": Sym("L", "scalar", "m")}
+    assert check(parse("abs(tau)").lhs, st, "w").d == dim(nm)
+    assert check(parse("sign(tau)").lhs, st, "w").d == dim("")
+    assert check(parse("clamp(tau, -ts, ts)").lhs, st, "w").d == dim(nm)
+    with pytest.raises(StudyError):
+        check(parse("clamp(tau, -L, ts)").lhs, st, "w")
+    f = parse("clamp(x, 0, 1)").lhs
+    assert [float(f.subs("x", v)) for v in (-2, 0.5, 3)] == [0.0, 0.5, 1.0]
