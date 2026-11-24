@@ -92,7 +92,52 @@ SEED = [
     ("gap-pad-3000s30", "solid", None, "rho", 3200, "kg/m**3", {}, GAPPAD),
 ]
 
-SEED_VERSION = "2"
+# Surface conditions (contract section 51.2, kind "surface"): friction for anvil-motion. One page, read
+# 2026-11-24 from its raw HTML (static column, then kinetic): The Engineering ToolBox. ET gives no test
+# method and no underlying citation for its rows; each source string quotes the row it came from. Ranges
+# are stored as _low/_high; the single mu_static of a range is their midpoint and says so. A value ET
+# does not give is absent, never filled in.
+ET_FRICTION = ("The Engineering ToolBox, Friction and Friction Coefficients, "
+               "https://www.engineeringtoolbox.com/friction-coefficients-d_778.html (read 2026-11-24; ET cites "
+               "no test method or underlying source)")
+
+
+def _et(row: str) -> str:
+    return f"{ET_FRICTION}; row '{row}'"
+
+
+_SURF = [
+    ("steel-on-steel-dry", "Steel on steel, clean and dry", "Steel | Steel | Clean and Dry | 0.5 - 0.8 | 0.42",
+     {"mu_static_low": 0.5, "mu_static_high": 0.8, "mu_static": 0.65, "mu_kinetic": 0.42}),
+    ("steel-on-steel-greased", "Steel on steel, greased (grease type not stated)", "Steel | Steel | Grease | 0.16",
+     {"mu_static": 0.16}),
+    ("steel-on-steel-oiled", "Steel on steel, light mineral oil", "Steel | Steel | Light mineral oil | 0.23",
+     {"mu_static": 0.23}),
+    ("steel-on-steel-castor-oil", "Steel on steel, castor oil", "Steel | Steel | Castor oil | 0.15 | 0.081",
+     {"mu_static": 0.15, "mu_kinetic": 0.081}),
+    ("aluminium-on-mild-steel-dry", "Aluminium on mild steel, clean and dry",
+     "Aluminum | Mild Steel | Clean and Dry | 0.61 | 0.47", {"mu_static": 0.61, "mu_kinetic": 0.47}),
+    ("brass-on-steel-dry", "Brass on steel, clean and dry", "Brass | Steel | Clean and Dry | 0.51 | 0.44",
+     {"mu_static": 0.51, "mu_kinetic": 0.44}),
+    ("brass-on-steel-greased", "Brass on steel, greased", "Brass | Steel | Grease | 0.19", {"mu_static": 0.19}),
+    ("brass-on-steel-castor-oil", "Brass on steel, castor oil", "Brass | Steel | Castor oil | 0.11",
+     {"mu_static": 0.11}),
+    ("bronze-on-steel-greased", "Bronze on steel, greased", "Bronze | Steel | Grease | 0.16", {"mu_static": 0.16}),
+    ("nylon-on-steel-dry", "Nylon on steel, clean and dry", "Nylon | Steel | Clean and Dry | 0.4",
+     {"mu_static": 0.4}),
+    ("ptfe-on-steel-dry", "PTFE on steel, clean and dry", "Polytetrafluoroethylene (PTFE) | Steel | Clean and Dry | 0.05 - 0.2",
+     {"mu_static_low": 0.05, "mu_static_high": 0.2, "mu_static": 0.125}),
+]
+for _mid, _name, _row, _props in _SURF:
+    _first = True
+    for _p, _v in _props.items():
+        _src = _et(_row)
+        if _p == "mu_static" and "mu_static_low" in _props:
+            _src += " (mu_static is the midpoint of the range, derived here, not published)"
+        SEED.append((_mid, "surface", _name if _first else None, _p, _v, "", {}, _src))
+        _first = False
+
+SEED_VERSION = "3"
 
 
 def data_dir() -> Path:

@@ -108,3 +108,28 @@ def test_reserved_names_cannot_be_declared() -> None:
     s = _with(quantities=[{"name": "y", "kind": "scalar", "unit": "1/s"}],
               parameters={"w": "2 1/s"}, equations=[{"id": "e", "kind": "algebraic", "expr": "y = abs(w)"}])
     assert any("'y' is reserved" in m for m in _levels(lint(s), "error"))
+
+
+def test_surface_records_seeded_and_upgrade_keeps_user_rows(tmp_path) -> None:
+    """Section 51.2: surface-condition records (kind surface) with cited friction. An existing database
+    at an older seed version gains them on open and keeps its user and research rows."""
+    import sqlite3
+
+    from anvil_lang import materials as M
+
+    path = tmp_path / "materials.db"
+    db = M.MaterialsDB(path)
+    db.put({"material_id": "my-steel", "kind": "solid", "property": "rho", "value": 7850, "unit": "kg/m**3",
+            "source": "my own measurement"})
+    db.conn.execute("UPDATE meta SET value='2' WHERE key='seed_version'")  # pretend: an older install
+    db.conn.execute("DELETE FROM properties WHERE kind='surface'")
+    db.conn.commit()
+    db.conn.close()
+    db2 = M.MaterialsDB(path)
+    assert db2.prop("my-steel", "rho")["source"] == "my own measurement"
+    g = db2.prop("steel-on-steel-greased", "mu_static")
+    assert g["value"] == 0.16 and "engineeringtoolbox.com" in g["source"] and "Grease | 0.16" in g["source"]
+    assert db2.prop("steel-on-steel-greased", "mu_kinetic") is None          # not published: not invented
+    assert "derived here" in db2.prop("steel-on-steel-dry", "mu_static")["source"]
+    kinds = {r[0] for r in sqlite3.connect(path).execute("SELECT DISTINCT kind FROM properties")}
+    assert "surface" in kinds
