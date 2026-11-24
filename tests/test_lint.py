@@ -133,3 +133,15 @@ def test_surface_records_seeded_and_upgrade_keeps_user_rows(tmp_path) -> None:
     assert "derived here" in db2.prop("steel-on-steel-dry", "mu_static")["source"]
     kinds = {r[0] for r in sqlite3.connect(path).execute("SELECT DISTINCT kind FROM properties")}
     assert "surface" in kinds
+
+
+def test_primary_friction_sources_and_dimensionless_put(tmp_path) -> None:
+    from anvil_lang.materials import MaterialsDB
+    db = MaterialsDB(tmp_path / "m.db")
+    r = db.prop("pla-on-steel-dry", "mu_kinetic")
+    assert r["value"] == 0.437 and "PMC12349581" in r["source"] and "ASTM G99" in r["source"]
+    assert db.prop("pla-on-steel-dry", "mu_static") is None           # not published: absent
+    assert db.prop("steel-on-steel-oil-unspecified", "mu_kinetic")["value"] == 0.03
+    db.put({"material_id": "x-on-y", "kind": "surface", "property": "mu_static", "value": 0.3, "unit": "",
+            "source": "test"})                                         # "" is dimensionless, accepted
+    assert db.prop("x-on-y", "mu_static")["value"] == 0.3

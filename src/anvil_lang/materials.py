@@ -106,6 +106,32 @@ def _et(row: str) -> str:
     return f"{ET_FRICTION}; row '{row}'"
 
 
+# Primary sources found by `anvil research` (anvil-ba's research agent) on 2026-11-24 and spot-checked
+# by hand (the PLA value against the paper's own Table 3). Each source quotes what it rests on.
+_PRIMARY = [
+    ("pla-on-steel-dry", "PLA (FDM, 100 % infill) on 100Cr6 steel, dry", "mu_kinetic", 0.437,
+     "Braileanu et al., Polymers 2025, 17(15):2159, doi:10.3390/polym17152159, "
+     "https://pmc.ncbi.nlm.nih.gov/articles/PMC12349581/, Table 3, 100 % infill: '0.437 +- 0.020' "
+     "(average COF). Ball-on-disc to ASTM G99-17, 6 mm 100Cr6 ball, 5 N, 150 mm/s, 300 m, 24 C, ~50 % RH, "
+     "'no lubricant was introduced'. Kinetic only; the same table gives 0.108 at 90 % infill and has an "
+     "inconsistent 50 % row (max 0.166 below its 0.433 average)."),
+    ("abs-on-steel-dry", "ABS (FDM, unfilled) on EN 24 steel, dry", "mu_kinetic", 0.65,
+     "Keshavamurthy et al., Polymers 2021, 13(17):2905, https://pmc.ncbi.nlm.nih.gov/articles/PMC8434245, "
+     "section 3.1 and Conclusions: 'The coefficient of friction is lowered from 0.65 to 0.22 as a result of "
+     "the 5 wt% graphite powder composition' (0.65 = unfilled ABS). Pin-on-disc to ASTM G99, tests at 5-20 N "
+     "and 0.262-1.05 m/s; the paper does not tie 0.65 to one load or speed. Kinetic only."),
+    ("steel-on-steel-oil-unspecified", "Steel on steel, oil (type not stated)", "mu_static", 0.16,
+     "Machinery's Handbook 31st ed., p. 184, https://online.flippingbook.com/view/954192180/184, text under "
+     "Table 1, after Bowden & Tabor, The Friction and Lubrication of Solids Vol. 1 (1950): 'with oil "
+     "lubrication, the value will drop from 0.16 to 0.03'. Oil type, load and finish not given."),
+    ("steel-on-steel-oil-unspecified", None, "mu_kinetic", 0.03,
+     "Machinery's Handbook 31st ed., p. 184 (as above): 'Typically, the steel-on-steel static coefficient of "
+     "0.8 unlubricated will drop to 0.4 when sliding has been initiated; with oil lubrication, the value will "
+     "drop from 0.16 to 0.03'."),
+]
+for _mid, _name, _p, _v, _src in _PRIMARY:
+    SEED.append((_mid, "surface", _name, _p, _v, "", {}, _src))
+
 _SURF = [
     ("steel-on-steel-dry", "Steel on steel, clean and dry", "Steel | Steel | Clean and Dry | 0.5 - 0.8 | 0.42",
      {"mu_static_low": 0.5, "mu_static_high": 0.8, "mu_static": 0.65, "mu_kinetic": 0.42}),
@@ -137,7 +163,7 @@ for _mid, _name, _row, _props in _SURF:
         SEED.append((_mid, "surface", _name if _first else None, _p, _v, "", {}, _src))
         _first = False
 
-SEED_VERSION = "3"
+SEED_VERSION = "4"
 
 
 def data_dir() -> Path:
@@ -265,7 +291,8 @@ class MaterialsDB:
 
     def put(self, rec: dict) -> dict:
         need = ("material_id", "property", "value", "unit", "source")
-        miss = [k for k in need if k not in rec or rec[k] in (None, "")]
+        # "" is a valid unit (dimensionless, as the seed rows use it); only a missing unit is an error
+        miss = [k for k in need if k not in rec or rec[k] is None or (rec[k] == "" and k != "unit")]
         if miss:
             raise ValueError(f"materials.put needs {', '.join(miss)}")
         try:
