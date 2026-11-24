@@ -55,6 +55,20 @@ The motion loop's budget is 50 us per call.
 `IdealGasReactor` (gri30) by one 1 ms step costs 2 us for inert N2 and 48 us on average for an igniting
 CH4/air mixture over 1000 steps. Ignition steps cost more than that average.
 
+## Planned (plan of record)
+
+- **`system.solve_series` (step 2b-2).** The engine's algebraic solve moves here: an explicit fast path
+  (a residual linear in one unknown, compiled once and evaluated over all steps) plus implicit
+  root-finding, shared by the engine and anvil-motion.
+  - Why, 2026-11-24: the engine evaluated explicit transient outputs such as
+    `T_flange = mean(T, face)` with a sympy solve at every step. An engine-local fast path now does it
+    (agreement 3e-15; 0.374 s -> 0.021 s per run on a nozzle heat study).
+  - Routing that through `system.compile` was rejected: it takes study text, and the engine holds lowered
+    sympy with engine placeholders (integrals, fluxes) as arrays over steps. Re-encoding them would add a
+    translation layer where no drift is wanted.
+  - The shared evaluator comes when definitions, the material overlay and chemistry move here, and the
+    whole algebraic solve moves with them.
+
 ## Install
 
 With [ownbox](https://github.com/BogdanStamenovic/ownbox):
