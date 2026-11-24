@@ -6,20 +6,26 @@ tags: [cli, anvil, units, python]
 install:
   platforms: [linux, darwin]
   # uv when present (the house default, shares its wheel cache), plain venv + pip otherwise.
+  # Never silent (Bogdan, 2026-11-24): no -q, so uv/pip list each package as it lands, and each step says
+  # what it does and how long it took on archserver.
   # The materials database lives in $ANVIL_DATA and is shared with the anvil engine: never touched here.
   setup:
     linux:
-      - if command -v uv >/dev/null; then uv venv -q --allow-existing .venv && uv pip install -q -p .venv/bin/python -e .; else python3 -m venv .venv && .venv/bin/python -m pip install -q -e .; fi
+      - 'echo "anvil-lang: creating the venv and installing numpy, sympy, pint, cantera (measured on archserver - fresh 5 s, cached 0.3 s; slower links take longer for cantera''s 18 MB)"'
+      - if command -v uv >/dev/null; then uv venv --allow-existing .venv && uv pip install -p .venv/bin/python -e .; else python3 -m venv .venv && .venv/bin/python -m pip install --progress-bar on -e .; fi
       - .venv/bin/anvil-lang --version
     darwin:
-      - if command -v uv >/dev/null; then uv venv -q --allow-existing .venv && uv pip install -q -p .venv/bin/python -e .; else python3 -m venv .venv && .venv/bin/python -m pip install -q -e .; fi
+      - 'echo "anvil-lang: creating the venv and installing numpy, sympy, pint, cantera (measured on archserver - fresh 5 s, cached 0.3 s; slower links take longer for cantera''s 18 MB)"'
+      - if command -v uv >/dev/null; then uv venv --allow-existing .venv && uv pip install -p .venv/bin/python -e .; else python3 -m venv .venv && .venv/bin/python -m pip install --progress-bar on -e .; fi
       - .venv/bin/anvil-lang --version
   update:
     linux:
-      - if command -v uv >/dev/null; then uv pip install -q -p .venv/bin/python -e .; else .venv/bin/python -m pip install -q -e .; fi
+      - 'echo "anvil-lang: updating the venv (measured on archserver - 0.3 s when nothing changed)"'
+      - if command -v uv >/dev/null; then uv pip install -p .venv/bin/python -e .; else .venv/bin/python -m pip install --progress-bar on -e .; fi
       - .venv/bin/anvil-lang --version
     darwin:
-      - if command -v uv >/dev/null; then uv pip install -q -p .venv/bin/python -e .; else .venv/bin/python -m pip install -q -e .; fi
+      - 'echo "anvil-lang: updating the venv (measured on archserver - 0.3 s when nothing changed)"'
+      - if command -v uv >/dev/null; then uv pip install -p .venv/bin/python -e .; else .venv/bin/python -m pip install --progress-bar on -e .; fi
       - .venv/bin/anvil-lang --version
   remove:
     linux: [rm -rf .venv]
