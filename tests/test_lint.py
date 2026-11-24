@@ -100,3 +100,11 @@ def test_abs_sign_clamp_dimensions() -> None:
         check(parse("clamp(tau, -L, ts)").lhs, st, "w")
     f = parse("clamp(x, 0, 1)").lhs
     assert [float(f.subs("x", v)) for v in (-2, 0.5, 3)] == [0.0, 0.5, 1.0]
+
+
+def test_reserved_names_cannot_be_declared() -> None:
+    """A quantity named y silently became the y coordinate in a direct compile (anvil-motion-dd's repro);
+    the engine rejects it at validate, and so does the lint."""
+    s = _with(quantities=[{"name": "y", "kind": "scalar", "unit": "1/s"}],
+              parameters={"w": "2 1/s"}, equations=[{"id": "e", "kind": "algebraic", "expr": "y = abs(w)"}])
+    assert any("'y' is reserved" in m for m in _levels(lint(s), "error"))

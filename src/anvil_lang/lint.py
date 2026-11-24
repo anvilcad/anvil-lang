@@ -83,8 +83,18 @@ def lint(study: dict, project: dict | None = None) -> list[Finding]:
                 if blk.get("stress"):
                     block_names.add(str(blk["stress"]))
                 block_names |= {str(v) for v in (blk.get("outputs") or {}).values()}
+    def reserved(name: object, where: str) -> bool:
+        """The engine rejects these at validate; a quantity called y would silently be the coordinate."""
+        if isinstance(name, str) and (name in E.RESERVED or name in E.COORDS or name == "j"):
+            out.append(Finding("error", where, f"{name!r} is reserved (a coordinate, an operator or a "
+                                               "built-in name); pick another name"))
+            return True
+        return False
+
     for k, q in enumerate(study.get("quantities") or []):
         name, unit = q.get("name"), q.get("unit", "")
+        if reserved(name, f"quantities[{k}]"):
+            continue
         try:
             su = str(U.quantity(f"1 {unit}" if unit else "1").to_base_units().units)
         except Exception as exc:  # noqa: BLE001 - pint, as above
@@ -93,6 +103,8 @@ def lint(study: dict, project: dict | None = None) -> list[Finding]:
         shape = (3,) if q.get("shape") == "vector" else ()
         syms[name] = E.Sym(name, "field" if q.get("kind") == "field" else "scalar", su, shape)
     for name, v in (study.get("parameters") or {}).items():
+        if reserved(name, f"parameters.{name}"):
+            continue
         su, err = _value_unit(v)
         if err:
             out.append(Finding("error", f"parameters.{name}", err))
