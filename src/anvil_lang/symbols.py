@@ -9,6 +9,7 @@ predefined unit vectors, project parameters, and the reserved `j`. The engine's 
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -150,17 +151,49 @@ def unit_name(n: str) -> str | None:
     return None if u == ureg.dimensionless else format(u, "D")
 
 
+def _value_texts(study: dict) -> list[str]:
+    """Every text in the study that is read as a quantity: parameter, constant and range values, quantity
+    initials, requirement sides."""
+    out: list[str] = []
+
+    def add(v):
+        if isinstance(v, str):
+            out.append(v)
+        elif isinstance(v, dict):
+            for k in ("value", "unit"):
+                if isinstance(v.get(k), str):
+                    out.append(v[k])
+            for r in v.get("range") or []:
+                add(r)
+    for v in (study.get("parameters") or {}).values():
+        add(v)
+    for c in study.get("constants", []) or []:
+        if isinstance(c, dict):
+            add(c.get("value"))
+            for r in c.get("range") or []:
+                add(r)
+    for q in study.get("quantities", []) or []:
+        if isinstance(q, dict):
+            add(q.get("initial"))
+    for r in study.get("requirements", []) or []:
+        if isinstance(r, dict):
+            add(r.get("expr"))
+    return out
+
+
 def unit_name_warnings(study: dict, issues: Issues) -> None:
-    """Warn once per declared name that is also a unit: the study's meaning wins everywhere in this study,
-    including inside value texts, so the unit must be written out in full there."""
+    """Warn for a declared name that is also a unit only where it is read as one: after a number in one of
+    the study's value texts ("2 N"). Declaring the name alone is fine: u (displacement) is the atomic mass
+    unit to pint, and a warning on every elastic study was noise (exo-trial M31, 2026-11-25)."""
     names = [(f"parameters.{n}", n) for n in (study.get("parameters") or {})]
     names += [(f"constants.{c.get('name')}", c.get("name")) for c in study.get("constants", []) or []
               if isinstance(c, dict)]
     names += [(f"quantities.{q.get('name')}", q.get("name")) for q in study.get("quantities", []) or []
               if isinstance(q, dict)]
+    texts = _value_texts(study)
     for where, n in names:
         u = unit_name(n)
-        if u:
+        if u and any(re.search(rf"(\d|\.)\s*{re.escape(n)}(?![A-Za-z0-9_])", t) for t in texts):
             issues.warn(where, f"{n!r} is also the unit {u}. In this study's expressions {n} means your "
                                f"{where.split('.')[0][:-1]}; after a number (\"2 {n}\") it is still the {u}. "
                                f"Write {u!r} wherever you mean the unit inside an expression")

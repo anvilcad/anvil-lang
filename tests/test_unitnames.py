@@ -27,9 +27,23 @@ def test_own_names_win_over_units() -> None:
     assert b["p1"].value == pytest.approx(3.0)
     assert b["w"].value == pytest.approx(0.5) and b["w"].unit == "s"
     msgs = [w["message"] for w in iss.warnings]
-    for n, u in (("N", "newton"), ("Pa", "pascal"), ("qa", "quectoyear")):
-        assert any(m.startswith(f"{n!r} is also the unit {u}") for m in msgs), msgs
-    assert not any("'f1'" in m or "'w'" in m for m in msgs)
+    # none of N, Pa, qa is written after a number in this study: no warning (exo-trial M31)
+    assert not any("is also the unit" in m for m in msgs), msgs
+
+
+def test_unit_name_warning_only_where_read_as_a_unit() -> None:
+    """exo-trial M31: 'u' is also the atomic mass unit warned on every elastic study. Warn only where the
+    name follows a number in a value text, where it would be read as the unit."""
+    quiet = {"quantities": [{"name": "u", "kind": "field", "unit": "m"}],
+             "constants": [{"name": "E", "value": "200 GPa", "source": "t"}]}
+    iss = Issues()
+    declare_values(quiet, {}, iss, {"u"})
+    assert not any("is also the unit" in w["message"] for w in iss.warnings), iss.warnings
+    loud = {"constants": [{"name": "N", "value": "18", "source": "t"},
+                          {"name": "F", "value": "2 N", "source": "t"}]}
+    iss = Issues()
+    declare_values(loud, {}, iss, set())
+    assert any(w["message"].startswith("'N' is also the unit newton") for w in iss.warnings), iss.warnings
 
 
 NEWTON = "newton"
