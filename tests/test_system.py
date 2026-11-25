@@ -95,3 +95,25 @@ def test_per_call_cost_is_far_under_the_budget() -> None:
     servo = S.compile(SERVO, Joints({"arm"}))
     chain = S.compile(_chain(20), Joints({"arm"}))
     assert per_call_us(servo, 2) < 50 and per_call_us(chain, 1) < 50
+
+
+def test_requirement_literals() -> None:
+    """anvil-motion-dd: "max(tau) < 0.04 newton*m" said "unknown symbols m, newton". A side naming none of
+    the symbols is a quantity literal (to SI); with units, its dimension is checked."""
+    import numpy as np
+    import pytest
+
+    from anvil_lang.expr import StudyError
+    from anvil_lang.system import eval_requirement
+    arr = {"tau": np.array([0.01, 0.03, 0.02])}
+    ok, msg = eval_requirement("max(tau) < 0.04 newton*m", arr)
+    assert ok and msg.startswith("0.03 < 0.04")
+    ok, _ = eval_requirement("max(tau) < 25 N*mm", arr)
+    assert not ok  # 25 N*mm = 0.025 N*m
+    with pytest.raises(StudyError, match=r"different dimensions"):
+        eval_requirement("max(tau) < 0.04 m", arr, units={"tau": "N*m"})
+    assert eval_requirement("max(tau) < 0.04 N*m", arr, units={"tau": "N*m"})[0]
+    with pytest.raises(StudyError, match=r"neither an expression of the study's symbols \(unknown: frob\) nor a quantity"):
+        eval_requirement("max(tau) < frob", arr)
+    with pytest.raises(StudyError, match=r"unknown symbols omega"):
+        eval_requirement("max(tau) < 2*omega*tau", arr)  # names a symbol: an expression, so omega is unknown

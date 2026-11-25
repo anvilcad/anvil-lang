@@ -281,10 +281,14 @@ def compile(study: dict, provider: Provider | None = None, overrides: dict | Non
                   extra_dims, fn, values, pparams, warnings, symtab, parse, dims)
 
 
-def eval_requirement(text: str, arrays: dict[str, Any]) -> tuple[bool, str]:
+def eval_requirement(text: str, arrays: dict[str, Any], units: dict[str, str] | None = None) -> tuple[bool, str]:
     """Section 36 semantics over recorded series: single-argument max()/min() range over every saved step;
     final(), max_t()/min_t() as named. `text` is the provider-rewritten requirement; `arrays` maps symbol
-    names to per-step arrays or scalars. Parsed with sympy, never eval'd."""
+    names to per-step arrays or scalars (SI). Parsed with sympy, never eval'd.
+
+    A side that names none of the symbols is read as a quantity literal ("0.04 newton*m", to SI), as the
+    engine's requirements do (anvil-motion-dd: it said "unknown symbols m, newton"). With `units` (symbol ->
+    unit), a literal's dimension is checked against a side built from one symbol."""
     from sympy.parsing.sympy_parser import parse_expr, standard_transformations
 
     t = re.sub(r"\b(max|min)\((?=[^(),]*(?:\([^()]*\)[^(),]*)*\))", lambda m: f"t{m.group(1)}_(", text)
@@ -298,11 +302,26 @@ def eval_requirement(text: str, arrays: dict[str, Any]) -> tuple[bool, str]:
     mods = [{"tmax_": np.max, "tmin_": np.min, "final": lambda x: np.asarray(x)[-1] if np.ndim(x) else x,
              "Max": np.maximum, "Min": np.minimum}, "numpy"]
     vals = []
+    side_dims: list = []
     for side in (lhs, rhs):
         idents = set(re.findall(r"[A-Za-z_]\w*", side)) - set(fns)
         missing = sorted(i for i in idents if i not in arrays)
+        if missing and not (idents & set(arrays)):
+            try:
+                q = U.quantity(side.strip())
+            except Exception as err:  # noqa: BLE001 - pint raises several unrelated types
+                raise E.StudyError(f"requirement {text!r}: {side.strip()!r} is neither an expression of the "
+                                   f"study's symbols (unknown: {', '.join(missing)}) nor a quantity ({err})") \
+                    from None
+            b_ = q.to_base_units()
+            vals.append(float(b_.magnitude))
+            side_dims.append(q.dimensionality)
+            continue
         if missing:
             raise E.StudyError(f"requirement {text!r}: unknown symbols {', '.join(missing)}")
+        one = sorted(idents & set(arrays))
+        side_dims.append(U.dim(units[one[0]]) if units and len(one) == 1 and units.get(one[0]) is not None
+                         else None)
         e = parse_expr(side, local_dict={**fns, **{i: sp.Symbol(i) for i in idents}},
                        transformations=standard_transformations)
         args = sorted(idents)
@@ -311,6 +330,9 @@ def eval_requirement(text: str, arrays: dict[str, Any]) -> tuple[bool, str]:
         if v.ndim:
             raise E.StudyError(f"requirement {text!r}: {side.strip()} is a time series; wrap it in max() or min()")
         vals.append(float(v))
+    if all(d is not None for d in side_dims) and side_dims[0] != side_dims[1]:
+        raise E.StudyError(f"requirement {text!r}: the two sides have different dimensions "
+                           f"[{U.fmt_dim(side_dims[0])}] vs [{U.fmt_dim(side_dims[1])}]")
     a, b = vals
     ok = {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b}[op]
     return ok, f"{a:.6g} {op} {b:.6g}: {'pass' if ok else 'fail'}"
