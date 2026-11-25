@@ -320,16 +320,18 @@ _FDM = [
      "https://wiki.polymaker.com/polymaker-products/more-about-our-products/documents/technical-data-sheets/tpu/polyflex-tm-tpu95 (Mechanical Properties: Young's modulus (X-Y) 33.6 ± 0.9 MPa) (typical values, the sheet says not for design; found by anvil research 2026-11-26)"),
     ('tpu-95a-fdm', 'solid', None, 'elongation_break', 551.2, 'percent', {'description': 'tensile elongation at break', 'grade': 'Polymaker PolyFlex TPU95 (TDS V5.4)', 'infill': '100%', 'orientation': 'XY (flat)', 'scatter': '+/- 23.5 %', 'specimen': 'FDM printed, 230 degC nozzle, 50 degC bed, 2 shells, 3 top/bottom layers, fan on', 'test': 'ISO 37 / GB/T 528'},
      'https://wiki.polymaker.com/polymaker-products/more-about-our-products/documents/technical-data-sheets/tpu/polyflex-tm-tpu95 (Mechanical Properties: Elongation at break (X-Y) 551.2 ± 23.5%) (typical values, the sheet says not for design; found by anvil research 2026-11-26)'),
-    ('tpu-95a-fdm', 'solid', None, 'elongation_break', 495.8, 'percent', {'description': 'tensile elongation at break', 'grade': 'Polymaker PolyFlex TPU95-HF (high-flow variant, Shore 95A; TDS V5.4)', 'infill': '100%', 'orientation': 'XY (flat)', 'scatter': '+/- 16.2 %', 'specimen': 'FDM printed, 230 degC nozzle, 50 degC bed, 2 shells, 3 top/bottom layers, fan on', 'test': 'ISO 37 / GB/T 528'},
+    ('tpu-95a-hf-fdm', 'solid', 'TPU 95A high-flow, FDM (Polymaker PolyFlex TPU95-HF)', 'elongation_break', 495.8, 'percent', {'description': 'tensile elongation at break', 'grade': 'Polymaker PolyFlex TPU95-HF (high-flow variant, Shore 95A; TDS V5.4)', 'infill': '100%', 'orientation': 'XY (flat)', 'scatter': '+/- 16.2 %', 'specimen': 'FDM printed, 230 degC nozzle, 50 degC bed, 2 shells, 3 top/bottom layers, fan on', 'test': 'ISO 37 / GB/T 528'},
      'https://wiki.polymaker.com/polymaker-products/more-about-our-products/documents/technical-data-sheets/tpu/polyflex-tm-tpu95-hf (Mechanical Properties: Elongation at break (X-Y) 495.8 ± 16.2 %) (typical values, the sheet says not for design; found by anvil research 2026-11-26)'),
-    ('tpu-95a-fdm', 'solid', None, 'rho_low', 1.2, 'g/cm**3', {'T': '23 degC'},
+    ('tpu-95a-fdm', 'solid', None, 'rho_low', 1.2, 'g/cm**3', {'T': '23 degC', 'grade': 'Polymaker PolyFlex TPU95 (TDS V5.4)'},
      'https://wiki.polymaker.com/polymaker-products/more-about-our-products/documents/technical-data-sheets/tpu/polyflex-tm-tpu95 (Physical Properties: Density 1.20-1.24 g/cm3 at 23 °C) (typical values, the sheet says not for design; found by anvil research 2026-11-26)'),
-    ('tpu-95a-fdm', 'solid', None, 'rho_high', 1.24, 'g/cm**3', {'T': '23 degC'},
+    ('tpu-95a-fdm', 'solid', None, 'rho_high', 1.24, 'g/cm**3', {'T': '23 degC', 'grade': 'Polymaker PolyFlex TPU95 (TDS V5.4)'},
      'https://wiki.polymaker.com/polymaker-products/more-about-our-products/documents/technical-data-sheets/tpu/polyflex-tm-tpu95 (Physical Properties: Density 1.20-1.24 g/cm3 at 23 °C) (typical values, the sheet says not for design; found by anvil research 2026-11-26)'),
-    ('tpu-95a-fdm', 'solid', None, 'sigma_uts', 26.6, 'MPa', {'description': 'tensile strength', 'grade': 'Polymaker PolyFlex TPU95-HF (high-flow variant, Shore 95A; TDS V5.4)', 'infill': '100%', 'orientation': 'XY (flat)', 'scatter': '+/- 0.6 MPa', 'specimen': 'FDM printed, 230 degC nozzle, 50 degC bed, 2 shells, 3 top/bottom layers, fan on', 'test': 'ISO 37 / GB/T 528'},
+    ('tpu-95a-hf-fdm', 'solid', None, 'sigma_uts', 26.6, 'MPa', {'description': 'tensile strength', 'grade': 'Polymaker PolyFlex TPU95-HF (high-flow variant, Shore 95A; TDS V5.4)', 'infill': '100%', 'orientation': 'XY (flat)', 'scatter': '+/- 0.6 MPa', 'specimen': 'FDM printed, 230 degC nozzle, 50 degC bed, 2 shells, 3 top/bottom layers, fan on', 'test': 'ISO 37 / GB/T 528'},
      'https://wiki.polymaker.com/polymaker-products/more-about-our-products/documents/technical-data-sheets/tpu/polyflex-tm-tpu95-hf (Mechanical Properties: Tensile strength (X-Y) 26.6 ± 0.6 MPa) (typical values, the sheet says not for design; found by anvil research 2026-11-26)'),
-    ('tpu-95a-fdm', 'solid', None, 'rho', 1.22, 'g/cm**3', {'T': '23 degC', 'basis': 'midpoint of the stated 1.20-1.24 range (derived)'},
+    ('tpu-95a-fdm', 'solid', None, 'rho', 1.22, 'g/cm**3', {'T': '23 degC', 'basis': 'midpoint of the stated 1.20-1.24 range (derived)', 'grade': 'Polymaker PolyFlex TPU95 (TDS V5.4)'},
      'https://wiki.polymaker.com/polymaker-products/more-about-our-products/documents/technical-data-sheets/tpu/polyflex-tm-tpu95 (Physical Properties: Density 1.20-1.24 g/cm3 at 23 °C) (typical values, the sheet says not for design; found by anvil research 2026-11-26)'),
+    ('tpu-95a-hf-fdm', 'solid', None, 'rho', 1.16, 'g/cm**3', {'T': '23 degC', 'grade': 'Polymaker PolyFlex TPU95-HF (high-flow variant, Shore 95A; TDS V5.4)', 'specimen': 'not stated (material density, not printed-part density)', 'test': 'ISO 1183 / GB/T 1033'},
+     'https://wiki.polymaker.com/polymaker-products/more-about-our-products/documents/technical-data-sheets/tpu/polyflex-tm-tpu95-hf (Physical Properties: Density 1.16 g/cm3 at 23 °C) (typical values, the sheet says not for design; found by anvil research 2026-11-26)'),
 ]
 for _mid, _kind, _name, _p, _v, _u, _c, _src in _FDM:
     SEED.append((_mid, _kind, _name, _p, _v, _u, _c, _src))
@@ -337,9 +339,10 @@ for _mid, _kind, _name, _p, _v, _u, _c, _src in _FDM:
 SEED_CLASSES = {"steel-304": "metal", "al-6061-t6": "metal", "brass-c360": "metal", "copper-c110": "metal",
                 "air": "fluid", "gap-pad-3000s30": "elastomer", "silicon": "semiconductor", "abs": "polymer",
                 "pla-fdm": "polymer", "petg-fdm": "polymer", "abs-fdm": "polymer", "asa-fdm": "polymer",
-                "pc-fdm": "polymer", "pa-copa-fdm": "polymer", "tpu-95a-fdm": "elastomer"}
+                "pc-fdm": "polymer", "pa-copa-fdm": "polymer", "tpu-95a-fdm": "elastomer",
+                "tpu-95a-hf-fdm": "elastomer"}
 
-SEED_VERSION = "5"
+SEED_VERSION = "6"
 
 
 def data_dir() -> Path:
@@ -385,6 +388,14 @@ class MaterialsDB:
                     "value=excluded.value, unit=excluded.unit, source=excluded.source, name=excluded.name "
                     "WHERE properties.added_by='seed'",
                     (mid, kind, prop, val, unit, json.dumps(cond, sort_keys=True), src, "seed", names.get(mid)))
+            # a seed row the seed no longer has (a correction moved or dropped it) goes; only seed-owned rows,
+            # never research or user rows (SEED_VERSION 6: TPU95-HF rows had sat under tpu-95a-fdm)
+            want = {(mid, prop, json.dumps(cond, sort_keys=True)) for mid, _k, _n, prop, _v, _u, cond, _s in SEED}
+            for mid, prop, cond in self.conn.execute(
+                    "SELECT material_id, property, conditions FROM properties WHERE added_by='seed'").fetchall():
+                if (mid, prop, cond) not in want:
+                    self.conn.execute("DELETE FROM properties WHERE material_id=? AND property=? AND conditions=? "
+                                      "AND added_by='seed'", (mid, prop, cond))
             for mid, cls in SEED_CLASSES.items():
                 self.conn.execute(
                     "INSERT INTO material_class(material_id,class,source,added_by) VALUES(?,?,?,?) "

@@ -48,3 +48,31 @@ def test_set_class() -> None:
     with pytest.raises(LookupError):
         db.set_class("nope", "metal", "test")
     assert "polymer" in CLASSES
+
+
+def test_no_seed_record_mixes_grades(tmp_path) -> None:
+    """anvil-ba (2026-11-26): tpu-95a-fdm held two TPU95-HF rows (a sibling grade). Every FDM record's rows
+    name one grade; the HF rows are their own record."""
+    db = MaterialsDB(str(tmp_path / "m.db"))
+    for mid in ("pla-fdm", "petg-fdm", "abs-fdm", "pc-fdm", "pa-copa-fdm", "tpu-95a-fdm", "tpu-95a-hf-fdm"):
+        grades = {str(r["conditions"].get("grade")) for p in db.get(mid, all_rows=True)["properties"]
+                  for r in db.prop_rows(mid, p) if isinstance(r["conditions"], dict) and r["conditions"].get("grade")}
+        assert len(grades) <= 1, (mid, grades)  # never two grades in one record (some name none)
+    assert db.prop("tpu-95a-hf-fdm", "sigma_uts")["value"] == 26.6 and db.prop("tpu-95a-fdm", "sigma_uts") is None
+
+
+def test_upgrade_removes_moved_seed_rows_only(tmp_path) -> None:
+    """A v5 database: the HF rows still under tpu-95a-fdm (seed-owned) go on upgrade; a user's row stays."""
+    path = str(tmp_path / "m.db")
+    MaterialsDB(path)  # create and seed it
+    con = sqlite3.connect(path)
+    con.execute("INSERT INTO properties(material_id,kind,property,value,unit,conditions,source,added_by) "
+                "VALUES('tpu-95a-fdm','solid','sigma_uts',26.6,'MPa','{\"grade\": \"TPU95-HF\"}','old seed','seed')")
+    con.execute("INSERT INTO properties(material_id,kind,property,value,unit,conditions,source,added_by) "
+                "VALUES('tpu-95a-fdm','solid','hardness',95,'','{}','my durometer','user')")
+    con.execute("UPDATE meta SET value='5' WHERE key='seed_version'")
+    con.commit()
+    con.close()
+    db2 = MaterialsDB(path)
+    assert db2.prop("tpu-95a-fdm", "sigma_uts") is None
+    assert db2.prop("tpu-95a-fdm", "hardness")["value"] == 95
