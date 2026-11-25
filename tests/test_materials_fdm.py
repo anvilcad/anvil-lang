@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+
+from anvil_lang.materials import CLASSES, MaterialsDB
+
+
+def test_fdm_plastics_seeded_with_orientation_and_classes(tmp_path) -> None:
+    """exo-trial M2: no FDM plastics were seeded, so a part's "petg" resolved to nothing and Ask used an
+    unverified density. Seven are seeded from manufacturer sheets, mechanical rows in X-Y/Z pairs."""
+    db = MaterialsDB(str(tmp_path / "m.db"))
+    for mid, cls in (("pla-fdm", "polymer"), ("petg-fdm", "polymer"), ("abs-fdm", "polymer"), ("asa-fdm", "polymer"),
+                     ("pc-fdm", "polymer"), ("pa-copa-fdm", "polymer"), ("tpu-95a-fdm", "elastomer")):
+        g = db.get(mid)
+        assert g is not None and g["class"] == cls and g["properties"].get("rho"), mid
+    rows = {r["conditions"].get("orientation", "")[:3] if isinstance(r["conditions"], dict) else ""
+            for r in db.prop_rows("petg-fdm", "E")}
+    assert len(db.prop_rows("petg-fdm", "E")) == 2, rows
+    assert db.prop("petg-fdm", "rho")["value"] == 1.25 and db.get("steel-304")["class"] == "metal"
+    assert db.get("pa-cf-fdm") is None  # left empty: no readable datasheet (a gap, not a guess)
+
+
+def test_seed_upgrade_keeps_user_rows_and_adds_classes(tmp_path) -> None:
+    """An existing v4 database (ownbox update): the plastics and classes arrive, a user's own row survives."""
+    path = str(tmp_path / "m.db")
+    db = MaterialsDB(path)
+    db.put({"material_id": "my-resin", "kind": "solid", "property": "rho", "value": 1100.0, "unit": "kg/m**3",
+            "source": "my scale"})
+    con = sqlite3.connect(path)
+    con.execute("UPDATE meta SET value='4' WHERE key='seed_version'")
+    con.execute("DELETE FROM material_class")
+    con.execute("DELETE FROM properties WHERE material_id='pla-fdm'")
+    con.commit()
+    con.close()
+    db2 = MaterialsDB(path)
+    assert db2.get("pla-fdm")["class"] == "polymer" and db2.get("abs")["class"] == "polymer"
+    assert db2.prop("my-resin", "rho")["value"] == 1100.0 and db2.get("my-resin")["class"] is None
+
+
+def test_set_class() -> None:
+    db = MaterialsDB(":memory:")
+    db.set_class("abs", "composite", "test")
+    assert db.material_class("abs") == "composite"
+    with pytest.raises(ValueError, match="class is one of"):
+        db.set_class("abs", "plastic", "test")
+    with pytest.raises(LookupError):
+        db.set_class("nope", "metal", "test")
+    assert "polymer" in CLASSES
