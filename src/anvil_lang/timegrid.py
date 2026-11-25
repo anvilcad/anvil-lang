@@ -36,7 +36,7 @@ def _steps(block: dict, t0: float, t1: float, default: int, where: str, params) 
         dt = _seconds(block["dt"], f"{where}.dt", params)
         if dt <= 0:
             raise StudyError(f"{where}.dt must be positive", where=where)
-        n = int(round((t1 - t0) / dt))
+        n = round((t1 - t0) / dt)
         if n < 1 or abs(n * dt - (t1 - t0)) > 1e-9 * (t1 - t0) + 1e-12 * dt:
             raise StudyError(f"{where}: dt {block['dt']} does not divide the span {t1 - t0:g} s into whole "
                              "steps", where=where)
@@ -103,7 +103,7 @@ def grid_points(segments: list[tuple[float, float]]) -> list[float]:
     """Every grid time from 0 s, segment by segment (the end of each segment once)."""
     pts, t0 = [0.0], 0.0
     for t1, dt in segments:
-        n = int(round((t1 - t0) / dt))
+        n = round((t1 - t0) / dt)
         pts += [t0 + (t1 - t0) * k / n for k in range(1, n + 1)]
         t0 = t1
     return pts
