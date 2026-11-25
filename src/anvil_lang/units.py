@@ -75,6 +75,31 @@ def _expand_calls(s: str, params: dict, orig) -> tuple[str, dict]:
         s = s[:m.start()] + f"({name})" + s[i:]
 
 
+_NAME = re.compile(r"(?<![A-Za-z_.])([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _substitute(s: str, params: dict) -> str:
+    """Replace each parameter name by its exact value, `(magnitude unit)`, before pint parses the text.
+    A name always means the parameter, even where pint would read it as a unit: pint's own substitution
+    (parse_expression(**params)) silently dropped a name written after a number, "2 N" -> 2, and replaced
+    it twice in "N*2 N" -> 648 (exo-trial F8, 2026-11-25). A digit may precede a name ("2N"), except for a
+    scientific-notation exponent ("1e3")."""
+
+    def rep(m):
+        n = m.group(1)
+        if n not in params:
+            return n
+        if re.fullmatch(r"[eE]\d*", n) and m.start() > 0 and s[m.start() - 1].isdigit():
+            return n
+        q = params[n]
+        if not isinstance(q, pint.Quantity):
+            return f"({float(q)!r})"
+        return f"({float(q.magnitude)!r} {format(q.units, 'D')})" if not q.dimensionless or \
+            str(q.units) not in ("", "dimensionless") else f"({float(q.magnitude)!r})"
+
+    return _NAME.sub(rep, s)
+
+
 def quantity(value: Any, params: dict[str, pint.Quantity] | None = None) -> pint.Quantity:
     """Parse '45.7 MJ/kg', {'value':..,'unit':..}, a bare number, or an expression
     over parameters such as 'nozzle_d/2 + 2 mm'."""
@@ -92,13 +117,10 @@ def quantity(value: Any, params: dict[str, pint.Quantity] | None = None) -> pint
     params = params or {}
     if _FN_CALL.search(s):
         s, params = _expand_calls(s, dict(params), value)
-    names = set(re.findall(r"[A-Za-z_][A-Za-z_0-9]*", s))
-    used = {n: params[n] for n in names if n in params}
+    if params:
+        s = _substitute(s, params)
     try:
-        if used:
-            q = ureg.parse_expression(s, **used)
-        else:
-            q = ureg.parse_expression(s)
+        q = ureg.parse_expression(s)
     except Exception as e:  # pint raises many types
         raise UnitError(f"cannot parse quantity {value!r}: {e}") from e
     if not isinstance(q, pint.Quantity):

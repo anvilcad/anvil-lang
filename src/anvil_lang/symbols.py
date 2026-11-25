@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 
 from .expr import RESERVED, StudyError, Sym
-from .units import DIMENSIONLESS, Q_, dim, fmt_dim, quantity, si_unit
+from .units import DIMENSIONLESS, Q_, dim, fmt_dim, quantity, si_unit, ureg
 
 
 @dataclass
@@ -139,6 +139,32 @@ def lookup_source(db, src: str, conditions: dict | None, issues: Issues, warned:
     return float(q.magnitude), str(q.units)
 
 
+def unit_name(n: str) -> str | None:
+    """The unit pint would read `n` as, by its long name (newton for N, quectoyear for qa), or None."""
+    if not isinstance(n, str) or not n:
+        return None
+    try:
+        u = ureg.parse_units(n)
+    except Exception:  # noqa: BLE001 - not a unit
+        return None
+    return None if u == ureg.dimensionless else format(u, "D")
+
+
+def unit_name_warnings(study: dict, issues: Issues) -> None:
+    """Warn once per declared name that is also a unit: the study's meaning wins everywhere in this study,
+    including inside value texts, so the unit must be written out in full there."""
+    names = [(f"parameters.{n}", n) for n in (study.get("parameters") or {})]
+    names += [(f"constants.{c.get('name')}", c.get("name")) for c in study.get("constants", []) or []
+              if isinstance(c, dict)]
+    names += [(f"quantities.{q.get('name')}", q.get("name")) for q in study.get("quantities", []) or []
+              if isinstance(q, dict)]
+    for where, n in names:
+        u = unit_name(n)
+        if u:
+            issues.warn(where, f"{n!r} is also the unit {u}; in this study {n} means your {where.split('.')[0][:-1]}"
+                               f" everywhere, including inside values (write the unit as {u!r} there)")
+
+
 def declare_values(study: dict, pp: dict, issues: Issues, taken: set, db=None, warned: set | None = None,
                    between=None) -> dict[str, Sym]:
     """Parameters, constants, the predefined unit vectors and project parameters, in the engine's order:
@@ -147,9 +173,25 @@ def declare_values(study: dict, pp: dict, issues: Issues, taken: set, db=None, w
     vectors (the engine's mixtures). Returns name -> Sym, SI values."""
     base: dict[str, Sym] = {}
     warned = warned if warned is not None else set()
+    # The study's own parameters and constants, as quantities, for reading later values: a study's names
+    # win over unit names (exo-trial F8: a constant N = 18 used in another constant's value was read as the
+    # newton). Earlier declarations only, in document order.
+    own: dict = {}
+    unit_name_warnings(study, issues)
 
     def free(n):
         return n not in taken and n not in base
+
+    def scope():
+        return {**pp, **own}
+
+    def remember(n, val, u):
+        if np.ndim(val) == 0:
+            try:
+                own[n] = Q_(float(val), u or "")
+            except Exception as err:  # noqa: BLE001 - pint raises several unrelated types
+                issues.warn(n, f"{n} cannot be used inside other values ({err}); a later value naming it "
+                               "would not see it")
 
     for n, _v in list((study.get("parameters") or {}).items()) + [(c.get("name"), None)
                                                                   for c in study.get("constants", [])]:
@@ -159,13 +201,14 @@ def declare_values(study: dict, pp: dict, issues: Issues, taken: set, db=None, w
         if not free(n) or n == "j":
             continue  # quantities first
         try:
-            val, u = si_value(v, pp)
+            val, u = si_value(v, scope())
         except Exception as e:  # noqa: BLE001 - reported, with the value that failed
             issues.err(f"parameters.{n}", f"cannot read {v!r}: {e}")
             continue
         base[n] = Sym(n, "parameter", u, np.shape(val), val)
         if isinstance(v, dict) and "range" in v:
-            check_range(issues, f"parameters.{n}", v["range"], val, u, pp)
+            check_range(issues, f"parameters.{n}", v["range"], val, u, scope())
+        remember(n, val, u)
     for c in study.get("constants", []):
         n = c.get("name")
         where = f"constants.{n}"
@@ -174,7 +217,7 @@ def declare_values(study: dict, pp: dict, issues: Issues, taken: set, db=None, w
         src = c.get("source")
         try:
             if "value" in c:
-                val, u = si_value(c["value"], pp)
+                val, u = si_value(c["value"], scope())
             elif src and src.startswith(("materials:", "species:")):
                 val, u = lookup_source(db, src, study.get("conditions"), issues, warned)
             else:
@@ -189,8 +232,9 @@ def declare_values(study: dict, pp: dict, issues: Issues, taken: set, db=None, w
         if not src:
             issues.warn(where, f"constant {n!r} has no source; every physical value should carry one")
         if "range" in c:
-            check_range(issues, where, c["range"], val, u, pp)
+            check_range(issues, where, c["range"], val, u, scope())
         base[n] = Sym(n, "constant", u, np.shape(val), val, source=src)
+        remember(n, val, u)
     if between is not None:
         between(base)
     for k, n in enumerate(("e_x", "e_y", "e_z")):  # r31: predefined unit vectors (a study may redefine them)
@@ -205,5 +249,5 @@ def declare_values(study: dict, pp: dict, issues: Issues, taken: set, db=None, w
     return base
 
 
-__all__ = ["Issues", "check_range", "declare_values", "lookup_source", "si_value", "unit_for", "vector_value",
-           "warn_rows"]
+__all__ = ["Issues", "check_range", "declare_values", "lookup_source", "si_value", "unit_for", "unit_name",
+           "unit_name_warnings", "vector_value", "warn_rows"]
