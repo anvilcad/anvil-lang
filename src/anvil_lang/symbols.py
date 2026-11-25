@@ -161,8 +161,9 @@ def unit_name_warnings(study: dict, issues: Issues) -> None:
     for where, n in names:
         u = unit_name(n)
         if u:
-            issues.warn(where, f"{n!r} is also the unit {u}; in this study {n} means your {where.split('.')[0][:-1]}"
-                               f" everywhere, including inside values (write the unit as {u!r} there)")
+            issues.warn(where, f"{n!r} is also the unit {u}. In this study's expressions {n} means your "
+                               f"{where.split('.')[0][:-1]}; after a number (\"2 {n}\") it is still the {u}. "
+                               f"Write {u!r} wherever you mean the unit inside an expression")
 
 
 def declare_values(study: dict, pp: dict, issues: Issues, taken: set, db=None, warned: set | None = None,

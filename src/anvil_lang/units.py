@@ -78,12 +78,27 @@ def _expand_calls(s: str, params: dict, orig) -> tuple[str, dict]:
 _NAME = re.compile(r"(?<![A-Za-z_.])([A-Za-z_][A-Za-z0-9_]*)")
 
 
+_LITERAL = re.compile(r"\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*([A-Za-z_\u00b5\u00b0\u03a9].*)?")
+
+
+def _is_unit(n: str) -> bool:
+    try:
+        ureg.parse_units(n)
+        return True
+    except Exception:  # noqa: BLE001 - not a unit
+        return False
+
+
 def _substitute(s: str, params: dict) -> str:
-    """Replace each parameter name by its exact value, `(magnitude unit)`, before pint parses the text.
-    A name always means the parameter, even where pint would read it as a unit: pint's own substitution
-    (parse_expression(**params)) silently dropped a name written after a number, "2 N" -> 2, and replaced
-    it twice in "N*2 N" -> 648 (exo-trial F8, 2026-11-25). A digit may precede a name ("2N"), except for a
-    scientific-notation exponent ("1e3")."""
+    """Replace parameter names by their exact values, `(magnitude unit)`, before pint parses the text.
+
+    Two readings (exo-trial F8, 2026-11-25):
+    - A literal, a number then a unit ("9.81 m/s**2", "2 N"): the tail is a unit. A name in it is a
+      parameter only if it is not also a unit. A study with a mass `m` still writes "9.81 m/s**2" for meters.
+    - An expression ("N*2", "qa/4", "2*wall + 1 mm"): the study's names win, even over units.
+    pint's own substitution (parse_expression(**params)) was silently wrong: "2 N" with N = 18 gave 2 (the
+    name dropped) and "N*2 N" gave 648. A scientific-notation exponent ("1e3") is never a name."""
+    literal = _LITERAL.fullmatch(s) is not None
 
     def rep(m):
         n = m.group(1)
@@ -91,7 +106,11 @@ def _substitute(s: str, params: dict) -> str:
             return n
         if re.fullmatch(r"[eE]\d*", n) and m.start() > 0 and s[m.start() - 1].isdigit():
             return n
+        if literal and _is_unit(n):
+            return n
         q = params[n]
+        if isinstance(q, str):  # a parameter given as text ("3 mm"), as callers may pass it
+            return f"({q})"
         if not isinstance(q, pint.Quantity):
             return f"({float(q)!r})"
         return f"({float(q.magnitude)!r} {format(q.units, 'D')})" if not q.dimensionless or \
