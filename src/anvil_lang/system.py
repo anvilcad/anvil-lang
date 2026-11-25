@@ -306,6 +306,17 @@ def eval_requirement(text: str, arrays: dict[str, Any], units: dict[str, str] | 
     for side in (lhs, rhs):
         idents = set(re.findall(r"[A-Za-z_]\w*", side)) - set(fns)
         missing = sorted(i for i in idents if i not in arrays)
+        if U._LITERAL.fullmatch(side.strip()):
+            # a number then a unit is a literal whatever names it shares with the study: in "25 N*mm" the N
+            # is the newton even when the study has a constant N (the F8 rule; anvil-motion-dd)
+            try:
+                q = U.quantity(side.strip())
+            except Exception:  # noqa: BLE001 - not a quantity after all: read it as an expression below
+                q = None
+            if q is not None:
+                vals.append(float(q.to_base_units().magnitude))
+                side_dims.append(q.dimensionality)
+                continue
         if missing and not (idents & set(arrays)):
             try:
                 q = U.quantity(side.strip())

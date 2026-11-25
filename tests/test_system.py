@@ -117,3 +117,31 @@ def test_requirement_literals() -> None:
         eval_requirement("max(tau) < frob", arr)
     with pytest.raises(StudyError, match=r"unknown symbols omega"):
         eval_requirement("max(tau) < 2*omega*tau", arr)  # names a symbol: an expression, so omega is unknown
+
+
+def test_max_with_a_zero_keeps_the_unit() -> None:
+    """exo-trial F9: max(P, 0*P) failed "min/max of mismatched dimensions: Max(0, P)" because sympy turns 0*P
+    into 0. A literal zero takes the other arguments' unit; max(P, 1) is still an error, and says how."""
+    import pytest
+
+    from anvil_lang.expr import StudyError, Sym, check, parse
+    from anvil_lang.units import dim
+    syms = {"P": Sym("P", "constant", "W", (), 5.0), "w": Sym("w", "scalar", "W", (), 0.0)}
+    for text in ("w = max(P, 0*P)", "w = min(0, P)", "w = max(P, 0)"):
+        p = parse(text, "x")
+        assert check(p.rhs, syms, "x").d == dim("W"), text
+    with pytest.raises(StudyError, match=r"give every argument the same unit"):
+        check(parse("w = max(P, 1)", "x").rhs, syms, "x")
+
+
+def test_requirement_literal_with_a_name_the_study_also_has() -> None:
+    """anvil-motion-dd: with a constant N in the study, "max(tau) < 25 N*mm" was read as an expression and
+    failed "unknown symbols mm". A number then a unit is a literal; its N is the newton."""
+    import numpy as np
+
+    from anvil_lang.system import eval_requirement
+    arr = {"tau": np.array([0.01, 0.03]), "N": np.array(18.0)}
+    ok, msg = eval_requirement("max(tau) < 25 N*mm", arr)
+    assert not ok and msg.startswith("0.03 < 0.025")
+    ok, _ = eval_requirement("max(tau) < N*0.01", arr)  # an expression: N is the constant (0.18)
+    assert ok

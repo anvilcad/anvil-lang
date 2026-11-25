@@ -496,10 +496,15 @@ def check(e: sp.Expr, symtab: dict[str, Sym], where: str, region_dims: dict[str,
                     raise StudyError(f"{name}() needs a dimensionless scalar argument, got [{fmt_dim(r.d)}] in {e}", where=where)
             return DS(DIMENSIONLESS, ())
         if isinstance(e, (sp.Min, sp.Max)):
-            ds = [rec(a) for a in e.args]
+            # a literal zero has every dimension (0 W = 0 m = 0): sympy turns max(P, 0*P) into Max(0, P), and
+            # the zero must not make it "mismatched" (exo-trial F9). Only zero: max(P, 1) stays an error.
+            args = [a for a in e.args if not (a.is_number and a == 0)] or list(e.args)
+            ds = [rec(a) for a in args]
             for d in ds[1:]:
                 if not _same(d, ds[0]):
-                    raise StudyError(f"min/max of mismatched dimensions: {e}", where=where)
+                    others = ", ".join(f"[{fmt_dim(d_.d)}]" for d_ in ds)
+                    raise StudyError(f"min/max of mismatched dimensions: {e} has arguments {others}; give every "
+                                     "argument the same unit (a literal 0 takes any unit)", where=where)
             return ds[0]
         raise StudyError(f"unsupported expression node {type(e).__name__}: {e}", where=where)
 
