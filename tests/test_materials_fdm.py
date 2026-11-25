@@ -19,7 +19,11 @@ def test_fdm_plastics_seeded_with_orientation_and_classes(tmp_path) -> None:
             for r in db.prop_rows("petg-fdm", "E")}
     assert len(db.prop_rows("petg-fdm", "E")) == 2, rows
     assert db.prop("petg-fdm", "rho")["value"] == 1.25 and db.get("steel-304")["class"] == "metal"
-    assert db.get("pa-cf-fdm") is None  # left empty: no readable datasheet (a gap, not a guess)
+    for mid in ("pa6-cf20-fiberon-fdm", "pa6-cf-polymide-fdm", "pa12-cf-bambu-paht-cf-fdm"):
+        g = db.get(mid)  # the PA-CF records (2026-11-26, from PDF data sheets, checked by hand)
+        assert g["class"] == "composite" and g["class_source"] and "carbon fiber" in g["class_source"], mid
+    states = {r["conditions"]["state"].split(":")[0] for r in db.prop_rows("pa6-cf-polymide-fdm", "E")}
+    assert states == {"dry", "conditioned"}, states
 
 
 def test_seed_upgrade_keeps_user_rows_and_adds_classes(tmp_path) -> None:
