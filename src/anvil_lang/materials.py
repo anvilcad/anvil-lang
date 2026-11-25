@@ -183,7 +183,12 @@ class MaterialsDB:
     def __init__(self, path: str | Path | None = None):
         self.path = Path(path) if path else data_dir() / "materials.db"
         self._lock = threading.Lock()
-        self.conn = sqlite3.connect(self.path, check_same_thread=False)
+        # several engines (and the research agent) write one database at once: WAL lets readers proceed
+        # during a write, and a 30 s busy timeout makes a writer wait for another instead of failing
+        # "database is locked" (Python's default is 5 s)
+        self.conn = sqlite3.connect(self.path, check_same_thread=False, timeout=30.0)
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA busy_timeout=30000")
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
         self._seed()
