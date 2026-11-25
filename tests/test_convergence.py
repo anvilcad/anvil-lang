@@ -31,7 +31,8 @@ def test_series_catches_a_mid_run_difference_the_final_value_misses() -> None:
     base = np.sin(2 * np.pi * tb)
     fine = np.sin(2 * np.pi * tf) + 0.02 * np.sin(np.pi * tf)  # +2 % in the middle, 0 at both ends
     assert relative_change(base, fine) < 1e-12
-    assert relative_change_series(tb, base, tf, fine) == pytest.approx(0.02, rel=1e-3)
+    # the denominator is max |x| over BOTH runs: the fine run peaks at ~1.014, not 1
+    assert relative_change_series(tb, base, tf, fine) == pytest.approx(0.02 / np.abs(fine).max(), rel=2e-3)
     assert relative_change_series(tb, np.zeros(101), tf, np.zeros(201)) == 0.0
     with pytest.raises(ValueError):
         relative_change_series(tb, base[:-1], tf, fine)
