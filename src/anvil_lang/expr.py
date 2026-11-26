@@ -46,6 +46,10 @@ MATH = {
     "asin": sp.asin, "acos": sp.acos, "abs": sp.Abs, "Abs": sp.Abs, "pi": sp.pi,
     "min": sp.Min, "max": sp.Max, "erf": sp.erf, "erfc": sp.erfc,
     "sign": sp.sign,
+    # step(x) / heaviside(x): 0 below 0, 1 above, 1/2 at 0; x may carry any unit (only its sign matters), the
+    # result is dimensionless. For contact and impact models (trial2 #4): F = k*pen*step(pen)
+    "step": lambda x: sp.Heaviside(x, sp.Rational(1, 2)),
+    "heaviside": lambda x: sp.Heaviside(x, sp.Rational(1, 2)),
     # clamp(x, lo, hi) = min(max(x, lo), hi): the min/max dimension rule makes lo and hi carry x's unit
     "clamp": lambda x, lo, hi: sp.Min(sp.Max(x, lo), hi),
 }
@@ -56,6 +60,56 @@ RESERVED = set(OPS) | set(MATH) | set(COORDS) | {"I", "n", "j", "inside", "volum
                                                  "equilibrium_T", "equilibrium_p", "equilibrium_X", "equilibrium_gamma",
                                                  "equilibrium_M", "equilibrium_cp", "equilibrium_mu", "equilibrium_k",
                                                  "equilibrium_Pr", "flux"}
+# What a user may call in an expression, for the listing (`anvil study functions`) and for the error on an
+# unknown one. trial2 #4: "Max", "heaviside" and "pos" all gave "'Symbol' object is not callable", and
+# nothing listed what exists.
+FUNCTIONS = {
+    "exp(x), log(x) = ln(x), sqrt(x)": "dimensionless argument (sqrt keeps units: sqrt(m**2) = m)",
+    "sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, erf, erfc": "dimensionless argument",
+    "abs(x)": "|x|, keeps x's unit",
+    "sign(x)": "-1, 0 or 1; dimensionless",
+    "step(x), heaviside(x)": "0 below 0, 1 above, 1/2 at 0; dimensionless (contact: k*pen*step(pen))",
+    "min(a, b, ...), max(a, b, ...)": "same unit for every argument (a literal 0 takes any)",
+    "clamp(x, lo, hi)": "min(max(x, lo), hi); lo and hi carry x's unit",
+    "max(field, region), min(field, region), mean(field, region)": "a field reduced over a region",
+    "integral(expr, region)": "integral of a field expression over a region",
+    "area(region), volume(part), length(region)": "geometry of the model",
+    "inside(part)": "1 inside the part, 0 outside (a field)",
+    "flux(field, region)": "the field's flux through a boundary region",
+    "interp(x, xs, ys)": "a table: piecewise-linear in x",
+    "dt(x), grad(f), div(F), laplacian(f), curl(F), dot(a, b), cross(a, b), tr(T), sym_grad(u), vec(...)":
+        "operators",
+    "final(x), max_t(x), min_t(x)": "requirements: the final value, the max/min over time",
+}
+_KNOWN_CALLS = set(OPS) | set(MATH) | {"inside", "volume", "area", "length", "mean", "flux", "final", "max_t",
+                                        "min_t", "integral", "interp"}
+
+
+def reserved_reason(name: str) -> str | None:
+    """Why a name cannot be a quantity, definition, parameter or constant (trial2 #5)."""
+    if name in COORDS:
+        return f"{name!r} is a coordinate ({'time' if name == 't' else 'position'}), always available in equations"
+    if name == "n":
+        return "'n' is the outward unit normal in boundary expressions"
+    if name == "I":
+        return "'I' is the identity tensor"
+    if name == "j":
+        return "'j' is the imaginary unit of complex fields"
+    if name in OPS or name in MATH or name in {"inside", "volume", "area", "length", "mean", "flux"}:
+        return f"{name!r} is a function or operator name"
+    if name.startswith("equilibrium_"):
+        return f"{name!r} is a chemistry function name"
+    if name in RESERVED:
+        return f"{name!r} is reserved by the study language"
+    return None
+
+
+def reserved_names_text() -> str:
+    return ("coordinates x, y, z, t; n (normal), I (identity), j (imaginary unit); function and operator names "
+            "(" + ", ".join(sorted(set(OPS) | {k for k in MATH if k.islower()})) + ", inside, volume, area, length, "
+            "mean, flux, equilibrium_*)")
+
+
 _PY_KEYWORDS = {"lambda", "in", "is", "as", "if", "or", "and", "not", "for", "def", "del", "from", "with", "pass"}
 
 
@@ -317,6 +371,19 @@ def parse(text: str, where: str = "") -> Parsed:
         exprs = [parse_expr(p, local_dict=local, transformations=standard_transformations, evaluate=True)
                  for p in parts]
     except Exception as e:
+        if "not callable" in str(e):
+            called = sorted(n for n in re.findall(r"([A-Za-z_][A-Za-z_0-9]*)\s*\(", t)
+                            if isinstance(local.get(n), sp.Symbol) and n not in _KNOWN_CALLS)
+            if called:
+                near = sorted({k for k in _KNOWN_CALLS if k.lower() == called[0].lower()})
+                hint = f" (did you mean {near[0]!r}?)" if near else ""
+                raise StudyError(f"unknown function {called[0]!r}{hint} in {text!r}; available: "
+                                 + "; ".join(FUNCTIONS), where=where) from e
+        if re.search(r"(?<![A-Za-z_0-9.])(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s+[A-Za-z_]", t):
+            # trial2 #2: "0 m" inside an equation is a parse error with nothing to act on
+            raise StudyError(f"cannot parse {text!r}: a number followed by a unit is a value, and equations do not "
+                             "contain values with units. A literal 0 takes any unit (max(x, 0)); put any other "
+                             "value with a unit in a constant and use its name", where=where) from e
         raise StudyError(f"cannot parse {text!r}: {e}", where=where) from e
     names = {n for n in idents if n not in OPF and n not in MATH and n not in ("I", "j") and not n.startswith(REGION_PREFIX)}
     names = {n for n in names if not n.startswith(CHEM_PREFIX) and not n.startswith(FLUX_PREFIX)}
@@ -422,10 +489,11 @@ def check(e: sp.Expr, symtab: dict[str, Sym], where: str, region_dims: dict[str,
                 if r.shape:
                     raise StudyError(f"abs() of a {_shape_name(r.shape)}; use a norm: {e}", where=where)
                 return r
-            if name == "sign":
+            if name in ("sign", "Heaviside"):
                 r = rec(e.args[0])
                 if r.shape:
-                    raise StudyError(f"sign() of a {_shape_name(r.shape)}: {e}", where=where)
+                    raise StudyError(f"{'step' if name == 'Heaviside' else 'sign'}() of a "
+                                     f"{_shape_name(r.shape)}: {e}", where=where)
                 return DS(DIMENSIONLESS, ())
             if name == "dt":
                 r = rec(e.args[0])

@@ -194,9 +194,11 @@ def unit_name_warnings(study: dict, issues: Issues) -> None:
     for where, n in names:
         u = unit_name(n)
         if u and any(re.search(rf"(\d|\.)\s*{re.escape(n)}(?![A-Za-z0-9_])", t) for t in texts):
-            issues.warn(where, f"{n!r} is also the unit {u}. In this study's expressions {n} means your "
-                               f"{where.split('.')[0][:-1]}; after a number (\"2 {n}\") it is still the {u}. "
-                               f"Write {u!r} wherever you mean the unit inside an expression")
+            issues.warn(where, f"{n!r} is also the unit {u}. In this study's equations {n} means your "
+                               f"{where.split('.')[0][:-1]}; in a value after a number (\"2 {n}\") it is still "
+                               f"the {u}. Equations never name units (a mistyped name would silently become one): "
+                               "a literal 0 takes any unit (max(x, 0)), and any other value with a unit goes in a "
+                               "constant")
 
 
 def declare_values(study: dict, pp: dict, issues: Issues, taken: set, db=None, warned: set | None = None,
