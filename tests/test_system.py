@@ -145,3 +145,18 @@ def test_requirement_literal_with_a_name_the_study_also_has() -> None:
     assert not ok and msg.startswith("0.03 < 0.025")
     ok, _ = eval_requirement("max(tau) < N*0.01", arr)  # an expression: N is the constant (0.18)
     assert ok
+
+
+def test_scientific_notation_is_never_a_symbol() -> None:
+    """trial2 #3: `1e-9*tl` failed with "symbol 'e' resolves nowhere": sympy read the number, but the name
+    list came from a regex that took the exponent letter for a name. Also in requirement sides."""
+    import numpy as np
+
+    from anvil_lang.expr import identifiers, parse
+    from anvil_lang.system import eval_requirement
+    for text, want in (("y = 1e-9*tl", {"y", "tl"}), ("y = 2.5E3*tl", {"y", "tl"}), ("y = 1e+3*x1", {"y", "x1"}),
+                       ("y = e2 + 3e2", {"y", "e2"}), ("y = .5e-3*k", {"y", "k"})):
+        assert parse(text, "w").names == want, text
+        assert identifiers(text) == want, text
+    ok, _ = eval_requirement("max(tau) < 1e-3*xs", {"tau": np.array([1e-4, 5e-4]), "xs": np.array(2.0)})
+    assert ok

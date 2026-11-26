@@ -267,6 +267,15 @@ class Parsed:
         return self.lhs - self.rhs if self.rhs is not None else self.lhs
 
 
+_NUMBER = re.compile(r"(?<![A-Za-z_0-9.])(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?")
+
+
+def identifiers(text: str) -> set[str]:
+    """The names in an expression text, never the exponent letter of a number ("1e-9", "2.5E3"). Every place
+    that lists names from text uses this, so none can take 'e' for a symbol (trial2 #3)."""
+    return set(re.findall(r"[A-Za-z_][A-Za-z_0-9]*", _NUMBER.sub(" ", text)))
+
+
 def parse(text: str, where: str = "") -> Parsed:
     if not isinstance(text, str) or not text.strip():
         raise StudyError("empty expression", where=where)
@@ -289,7 +298,9 @@ def parse(text: str, where: str = "") -> Parsed:
     parts = re.split(r"(?<![<>=!])=(?!=)", t)
     if len(parts) > 2:
         raise StudyError(f"more than one '=' in {text!r}", where=where)
-    idents = set(re.findall(r"[A-Za-z_][A-Za-z_0-9]*", t))
+    # numeric literals out first: "1e-9" and "2.5E3" are numbers to sympy, but the bare identifier regex took
+    # their exponent letter for a name, and the study was told "symbol 'e' resolves nowhere" (trial2 #3)
+    idents = identifiers(t)
     local: dict[str, Any] = {}
     for n in idents:
         if n in OPF:

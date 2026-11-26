@@ -304,7 +304,7 @@ def eval_requirement(text: str, arrays: dict[str, Any], units: dict[str, str] | 
     vals = []
     side_dims: list = []
     for side in (lhs, rhs):
-        idents = set(re.findall(r"[A-Za-z_]\w*", side)) - set(fns)
+        idents = E.identifiers(side) - set(fns)
         missing = sorted(i for i in idents if i not in arrays)
         if U._LITERAL.fullmatch(side.strip()):
             # a number then a unit is a literal whatever names it shares with the study: in "25 N*mm" the N
