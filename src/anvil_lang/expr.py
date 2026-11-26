@@ -169,6 +169,43 @@ def _replace_integral_regions(text: str, regions: dict[str, str]) -> str:
     return "".join(out)
 
 
+_DOTTED_LAST = re.compile(r"^\s*([A-Za-z_]\w*(?:\.[A-Za-z_][\w\-]*)+)\s*$")
+
+
+def _replace_extreme_regions(text: str, regions: dict[str, str]) -> str:
+    """max(expr, shell.inner) / min(...): a dotted last argument is a face region, which sympy would read as
+    attribute access (trial2: "'Symbol' object has no attribute 'inner'"). It becomes a region placeholder,
+    as in integral(); the engine decides what the extreme is over. Runs after the chem rewrite, so the dots
+    left are region names."""
+    out, i = [], 0
+    for m in re.finditer(r"\b(max|min)\(", text):
+        if m.start() < i:
+            continue
+        k = m.end()
+        depth, last_comma = 1, -1
+        while k < len(text) and depth:
+            c = text[k]
+            depth += c == "("
+            depth -= c == ")"
+            if c == "," and depth == 1:
+                last_comma = k
+            k += 1
+        if depth or last_comma < 0:
+            continue
+        mm = _DOTTED_LAST.match(text[last_comma + 1:k - 1])
+        if not mm:
+            continue
+        key = f"{REGION_PREFIX}{len(regions)}"
+        regions[key] = mm.group(1)
+        out.append(text[i:m.end()])
+        out.append(_replace_extreme_regions(text[m.end():last_comma], regions) + ", " + key + ")")
+        i = k
+    out.append(text[i:])
+    return "".join(out)
+
+
+EXTREME_OPS = ("__xmax", "__xmin")  # max/min of a field expression over a region, placed by the engine
+
 GEO_FUNCS = ("volume", "area", "length")
 GEO_PREFIX = "__geo_"
 
@@ -341,7 +378,7 @@ def parse(text: str, where: str = "") -> Parsed:
     t = _replace_interp(text, tables)
     t = _INSIDE.sub(lambda m: inside_symbol(m.group(1)), t)
     t = _replace_geo(_rewrite_mean(_replace_flux(_replace_chem(_replace_brackets(t), chem), fl)), geo)
-    t = _replace_integral_regions(t, regions)
+    t = _replace_extreme_regions(_replace_integral_regions(t, regions), regions)
     # max(f, part.face) / min(f, part.face): a dotted region name (section 50) becomes a region placeholder
     t = re.sub(r"\b(max|min)\(\s*([A-Za-z_]\w*)\s*,\s*([A-Za-z_][\w\-]*(?:\.[\w\-]+)+)\s*\)",
                lambda m: (lambda k: (regions.__setitem__(k, m.group(3)), f"{m.group(1)}({m.group(2)}, {k})")[1])(
@@ -562,6 +599,14 @@ def check(e: sp.Expr, symtab: dict[str, Sym], where: str, region_dims: dict[str,
                 r = rec(e.args[0])
                 if r.shape != (3, 3):
                     raise StudyError(f"tr needs a tensor: {e}", where=where)
+                return DS(r.d, ())
+            if name in EXTREME_OPS:
+                # max/min over a region of a field expression (the engine's rewrite of max(expr, region)):
+                # the unit of the expression; scalars only, the extreme of a vector is ambiguous
+                r = rec(e.args[0])
+                if r.shape:
+                    raise StudyError(f"max/min over a region needs a scalar expression, got shape {r.shape} in "
+                                     f"{e.args[0]}; take a component, dot(), or a norm first", where=where)
                 return DS(r.d, ())
             if name == "integral":
                 r = rec(e.args[0])
