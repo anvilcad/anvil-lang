@@ -33,3 +33,7 @@ install:
 command:
   linux: .venv/bin/anvil-lang
   darwin: .venv/bin/anvil-lang
+
+dependencies:
+  - python
+  - uv
